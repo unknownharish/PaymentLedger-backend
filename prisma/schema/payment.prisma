@@ -1,0 +1,66 @@
+model LedgerTransaction {
+  id          String   @id @default(uuid())
+  reference   String?  @unique
+  description String?
+
+  entries     LedgerEntry[]
+
+  payment     Payment?
+
+  createdAt   DateTime @default(now())
+}
+
+model LedgerEntry {
+  id            String   @id @default(uuid())
+
+  transactionId String
+  transaction   LedgerTransaction @relation(fields: [transactionId], references: [id])
+
+  accountId     String
+  account       Account @relation(fields: [accountId], references: [id])
+
+  entryType     EntryType
+
+  // Store money in cents
+  amountCents   Int
+
+  createdAt     DateTime @default(now())
+
+  @@index([transactionId])
+  @@index([accountId])
+}
+
+
+model Payment {
+  id                 String @id @default(uuid())
+
+  invoiceId          String
+  invoice            Invoice @relation(fields: [invoiceId], references: [id])
+
+  amountCents        Int
+
+  status             PaymentStatus @default(PENDING)
+
+  paymentReference   String @unique
+
+  transactionId      String @unique
+  transaction        LedgerTransaction? @relation(fields: [transactionId], references: [id])
+
+  processedAt        DateTime?
+  failureReason      String?
+
+  createdAt          DateTime @default(now())
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+
+enum EntryType {
+   DEBIT
+   CREDIT
+}

@@ -8,6 +8,7 @@ import {
   hashPassword,
 } from "../../../utils/helper.js";
 import prisma from "../../../config/database.js";
+import { DEFAULT_ACCOUNTS } from "../../../config/defaultAccount.js";
 
 class AuthController {
   static async register(
@@ -17,36 +18,49 @@ class AuthController {
   ): Promise<void> {
     try {
       const { name, email, password } = req.body;
-      const user = await prisma.user.findUnique({
+
+      const emailLowerCase = email.toLowerCase().trim();
+
+      const existingUser = await prisma.user.findUnique({
         where: {
-          email: email.toLowerCase().trim(),
+          email: emailLowerCase,
         },
       });
 
-      if (user) {
-        res
-          .status(400)
-          .json({ errors: formatZodError({ email: "User already exists." }) });
+      if (existingUser) {
+        res.status(400).json({
+          errors: formatZodError({
+            email: "User already exists.",
+          }),
+        });
         return;
       }
 
       const hashedPassword = await hashPassword(password);
-      const emailLowerCase = email.toLowerCase().trim();
 
-      const newUser = await prisma.user.create({
-        data: {
-          name,
-          email: emailLowerCase,
-          password: hashedPassword,
-          isSubuser: false,
-        },
+      await prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: {
+            name,
+            email: emailLowerCase,
+            password: hashedPassword,
+          },
+        });
+
+        // map the user with the standard system accounts 
+       await tx.account.createMany({
+          data: DEFAULT_ACCOUNTS.map((account) => ({
+            ...account,
+            userId: user.id,
+          })),
+        });
       });
 
       res.status(201).json({
-        message: "User registered successfully !!",
+        message: "User registered successfully!",
       });
     } catch (error) {
-      console.log("Error in registration:", error);
+      console.error("Error in registration:", error);
       next(error);
     }
   }
@@ -112,7 +126,6 @@ class AuthController {
         id: userId,
         email: user.email,
         name: user.name,
-        profile_image: user.profile_image,
         sessionId: session.id,
       };
 
@@ -127,7 +140,6 @@ class AuthController {
           id: userId,
           name: user.name,
           email: user.email,
-          profile_image: user.profile_image,
         },
       };
 

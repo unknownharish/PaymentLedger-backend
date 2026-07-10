@@ -15,7 +15,6 @@ const pool = new Pool({
 const adapter = new PrismaPg(pool);
 
 const prisma = new PrismaClient({adapter});
-// Get the directory name in an ES module environment
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const seederDir = path.resolve(__dirname, "./seeder");

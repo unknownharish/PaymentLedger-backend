@@ -1,0 +1,32 @@
+model Account {
+  id          String      @id @default(uuid())
+
+  userId      BigInt?
+  user        User?       @relation(fields: [userId], references: [id])
+
+  code        String     
+
+  name        String
+
+  type        AccountType
+
+  currency    String      @default("USD")
+
+  entries      LedgerEntry[]
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([userId, code])
+  @@index([userId])
+}
+
+enum AccountType { 
+    ASSET
+    LIABILITY
+    EQUITY
+    REVENUE 
+    EXPENSE
+}
+
+

@@ -1,0 +1,72 @@
+model Invoice {
+  id             String @id @default(uuid())
+
+  invoiceNumber  String @unique
+
+  userId         BigInt
+  user           User @relation(fields: [userId], references: [id])
+
+  customerId     String
+  customer       Customer @relation(fields: [customerId], references: [id])
+
+  status         InvoiceStatus @default(DRAFT)
+
+  currency       String @default("USD")
+
+  subtotalCents  Int
+
+  issueDate      DateTime
+  dueDate        DateTime
+
+  items          InvoiceItem[]
+  payments       Payment[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+  @@index([customerId])
+  @@index([status])
+}
+model InvoiceItem {
+  id               String @id @default(uuid())
+
+  invoiceId        String
+  invoice          Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  description      String
+
+  quantity         Int
+
+  unitPriceCents   Int
+
+  lineTotalCents   Int
+}
+
+
+model Customer {
+  id          String   @id @default(uuid())
+
+  userId      BigInt
+  user        User     @relation(fields: [userId], references: [id])
+
+  name        String
+  email       String
+
+  invoices    Invoice[]
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+  @@unique([userId, email])
+}
+
+
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+}

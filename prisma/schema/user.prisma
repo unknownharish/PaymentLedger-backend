@@ -3,20 +3,22 @@ model User {
   email                String    @unique @db.VarChar(190)
   name                 String    @db.VarChar(190)
   password             String?   @db.VarChar(190)
+
   is_blocked           Boolean   @default(false)
+
   unique_id            String    @unique @default(uuid()) @db.Uuid
-  profile_image        String?
 
-  encryption_key         String?            @unique @db.VarChar(35)
-  entity_type            EntityType?
-  created_at             DateTime           @default(now())
-  updated_at             DateTime           @default(now()) @updatedAt
+  entity_type          EntityType?
 
+  created_at           DateTime  @default(now())
+  updated_at           DateTime  @updatedAt
 
-  //********************************Relations**************************************************************
-  user_sessions          UserSessions[]
-  Transactions           Transactions[]  
-  userPaymentLinks            UserPaymentLinks[]
+  user_sessions        UserSessions[]
+
+  accounts             Account[]
+  customers            Customer[]
+
+  invoices             Invoice[]
 
   @@map("users")
 }
@@ -37,34 +39,6 @@ model UserSessions {
   @@map("user_sessions")
 }
 
-
-model UserPaymentLinks {
-    id                    BigInt         @id @default(autoincrement())
-    payment_link_id       String         @unique @db.VarChar(26)
-    user_id               BigInt
-    payment_link          String         @db.Text
-    amount                Decimal?       @db.Decimal(6, 2)
-    currency              String?        @db.VarChar(5)
-    expiry_date           DateTime?
-    status                Boolean        @default(true)
-    created_at            DateTime       @default(now())
-    updated_at            DateTime       @updatedAt
-
-    source                  PaymentLinkSource      @default(SYSTEM)
-    user              User                      @relation(fields: [user_id], references: [id])
-
-    @@index([user_id])
-    @@map("user_payment_links")
-}
-
-
-enum PaymentLinkSource {
-    SYSTEM
-    API
-}
-
 enum EntityType {
   INDIVIDUAL
-  BUSINESS
 }
-
