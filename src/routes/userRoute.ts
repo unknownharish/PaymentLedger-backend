@@ -9,7 +9,6 @@ route.use("/auth", userAuthRoutes);
 route.use(authenticate);
 
 route.use("/customer", customerRoutes);
-// route.use("/", payoutReportRoutes);
 
 
 

@@ -57,6 +57,7 @@ enum PaymentStatus {
   SUCCESS
   FAILED
   REFUNDED
+  PAID
 }
 
 
