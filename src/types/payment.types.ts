@@ -1,4 +1,3 @@
-import type { TransactionType } from "../generated/prisma/enums.js";
 
 export interface BasicPaymentType {
   first_name: string;
@@ -34,6 +33,5 @@ export interface PaymentPayloadType extends BasicPaymentType {
   status: number;
   message: string;
   payment_method?: string;
-  payment_type: TransactionType;
   
 }
