@@ -4,7 +4,13 @@ import {
   buildPagination,
   getPagination,
 } from "../../../utils/pagination.helper.js";
-import { AccountType, EntryType, InvoiceStatus, PaymentStatus } from "../../../generated/prisma/enums.js";
+import {
+  AccountType,
+  EntryType,
+  InvoiceStatus,
+  PaymentStatus,
+} from "../../../generated/prisma/enums.js";
+import { ACCOUNT_CODES } from "../../../config/defaultAccount.js";
 
 class PaymentController {
   static async getAll(
@@ -90,178 +96,173 @@ class PaymentController {
     }
   }
 
-static async webhook(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
-  try {
-    const {
-      invoice_id: invoiceId,
-      amount: amountCents,
-      payment_reference: paymentReference,
-      account_id: accountId,
-    } = req.body;
+  static async webhook(
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> {
+    try {
+      const {
+        invoice_id: invoiceId,
+        amount: amountCents,
+        payment_reference: paymentReference,
+      } = req.body;
 
-    // Idempotency
-    const existingPayment = await prisma.payment.findUnique({
-      where: {
-        paymentReference,
-      },
-    });
-
-    if (existingPayment) {
-      res.status(400).json({
-        message: "Payment already processed.",
+      // Idempotency
+      const existingPayment = await prisma.payment.findUnique({
+        where: {
+          paymentReference,
+        },
       });
-      return;
-    }
 
-    // Invoice with successful payments
-    const invoice = await prisma.invoice.findUnique({
-      where: {
-        id: invoiceId,
-      },
-      include: {
-        payments: {
-          where: {
-            status: PaymentStatus.SUCCESS,
+      if (existingPayment) {
+        res.status(400).json({
+          message: "Payment already processed.",
+        });
+        return;
+      }
+
+      // Invoice with successful payments
+      const invoice = await prisma.invoice.findUnique({
+        where: {
+          id: invoiceId,
+        },
+        include: {
+          depositAccount: true,
+          payments: {
+            where: {
+              status: PaymentStatus.SUCCESS,
+            },
           },
         },
-      },
-    });
-
-    if (!invoice) {
-      res.status(404).json({
-        message: "Invoice not found.",
-      });
-      return;
-    }
-
-    if (invoice.status === InvoiceStatus.PAID) {
-      res.status(400).json({
-        message: "Invoice already paid.",
-      });
-      return;
-    }
-
-    const paidAmount = invoice.payments.reduce(
-      (sum, payment) => sum + payment.amountCents,
-      0,
-    );
-
-    const remainingAmount = invoice.subtotalCents - paidAmount;
-
-    if (amountCents > remainingAmount) {
-      res.status(400).json({
-        message: "Payment amount exceeds remaining invoice amount.",
-      });
-      return;
-    }
-
-    // Merchant selected account (Bank/Cash)
-    const debitAccount = await prisma.account.findFirst({
-      where: {
-        id: accountId,
-        userId: invoice.userId,
-      },
-    });
-
-    if (!debitAccount) {
-      res.status(404).json({
-        message: "Selected account not found.",
-      });
-      return;
-    }
-
-    if (debitAccount.type !== AccountType.ASSET) {
-      res.status(400).json({
-        message: "Payments can only be received into Asset accounts.",
-      });
-      return;
-    }
-
-    // Accounts Receivable
-    const receivableAccount = await prisma.account.findFirst({
-      where: {
-        userId: invoice.userId,
-        code: "1100",
-      },
-    });
-
-    if (!receivableAccount) {
-      res.status(400).json({
-        message: "Accounts Receivable account not found.",
-      });
-      return;
-    }
-
-    const payment = await prisma.$transaction(async (tx) => {
-      // Ledger Transaction
-      const ledgerTransaction = await tx.ledgerTransaction.create({
-        data: {
-          reference: paymentReference,
-          description: `Payment received for invoice ${invoice.invoiceNumber}`,
-        },
       });
 
-      // Payment Record
-      const createdPayment = await tx.payment.create({
-        data: {
-          invoiceId: invoice.id,
-          amountCents,
-          paymentReference,
-          transactionId: ledgerTransaction.id,
-          status: PaymentStatus.SUCCESS,
-          processedAt: new Date(),
-        },
-      });
+      if (!invoice) {
+        res.status(404).json({
+          message: "Invoice not found.",
+        });
+        return;
+      }
 
-      // Debit Bank/Cash
-      await tx.ledgerEntry.create({
-        data: {
-          transactionId: ledgerTransaction.id,
-          accountId: debitAccount.id,
-          entryType: EntryType.DEBIT,
-          amountCents,
-        },
-      });
+      if (invoice.status === InvoiceStatus.PAID) {
+        res.status(400).json({
+          message: "Invoice already paid.",
+        });
+        return;
+      }
 
-      // Credit Accounts Receivable
-      await tx.ledgerEntry.create({
-        data: {
-          transactionId: ledgerTransaction.id,
-          accountId: receivableAccount.id,
-          entryType: EntryType.CREDIT,
-          amountCents,
-        },
-      });
+      const paidAmount = invoice.payments.reduce(
+        (sum, payment) => sum + payment.amountCents,
+        0,
+      );
 
-      const totalPaid = paidAmount + amountCents;
+      const remainingAmount = invoice.subtotalCents - paidAmount;
 
-      await tx.invoice.update({
+      if (amountCents > remainingAmount) {
+        res.status(400).json({
+          message: "Payment amount exceeds remaining invoice amount.",
+        });
+        return;
+      }
+
+      // Merchant selected account (Bank/Cash)
+      const depositAccount = invoice.depositAccount;
+
+      if (!depositAccount) {
+        res.status(400).json({
+          message: "Deposit account not configured for this invoice.",
+        });
+        return;
+      }
+
+      if (depositAccount.type !== AccountType.ASSET) {
+        res.status(400).json({
+          message: "Invalid deposit account.",
+        });
+        return;
+      }
+
+      // Accounts Receivable
+      const receivableAccount = await prisma.account.findFirst({
         where: {
-          id: invoice.id,
-        },
-        data: {
-          status:
-            totalPaid >= invoice.subtotalCents
-              ? InvoiceStatus.PAID
-              : InvoiceStatus.SENT,
+          userId: invoice.userId,
+          code: ACCOUNT_CODES.ACCOUNTS_RECEIVABLE,
         },
       });
 
-      return createdPayment;
-    });
+      if (!receivableAccount) {
+        res.status(400).json({
+          message: "Accounts Receivable account not found.",
+        });
+        return;
+      }
 
-    res.status(201).json({
-      message: "Payment processed successfully.",
-      data: payment,
-    });
-  } catch (error) {
-    next(error);
+      const payment = await prisma.$transaction(async (tx) => {
+        // Ledger Transaction
+        const ledgerTransaction = await tx.ledgerTransaction.create({
+          data: {
+            reference: paymentReference,
+            description: `Payment received for invoice ${invoice.invoiceNumber}`,
+          },
+        });
+
+        // Payment Record
+        const createdPayment = await tx.payment.create({
+          data: {
+            invoiceId: invoice.id,
+            amountCents,
+            paymentReference,
+            transactionId: ledgerTransaction.id,
+            status: PaymentStatus.SUCCESS,
+            processedAt: new Date(),
+          },
+        });
+
+        // Debit Bank/Cash
+        await tx.ledgerEntry.create({
+          data: {
+            transactionId: ledgerTransaction.id,
+            accountId: depositAccount.id,
+            entryType: EntryType.DEBIT,
+            amountCents,
+          },
+        });
+
+        // Credit Accounts Receivable
+        await tx.ledgerEntry.create({
+          data: {
+            transactionId: ledgerTransaction.id,
+            accountId: receivableAccount.id,
+            entryType: EntryType.CREDIT,
+            amountCents,
+          },
+        });
+
+        const totalPaid = paidAmount + amountCents;
+
+        await tx.invoice.update({
+          where: {
+            id: invoice.id,
+          },
+          data: {
+            status:
+              totalPaid >= invoice.subtotalCents
+                ? InvoiceStatus.PAID
+                : InvoiceStatus.SENT,
+          },
+        });
+
+        return createdPayment;
+      });
+
+      res.status(201).json({
+        message: "Payment processed successfully.",
+        data: payment,
+      });
+    } catch (error) {
+      next(error);
+    }
   }
-}
 }
 
 export default PaymentController;

@@ -9,6 +9,10 @@ model Invoice {
   customerId     String
   customer       Customer @relation(fields: [customerId], references: [id])
 
+  depositAccountId String
+  depositAccount    Account @relation(fields: [depositAccountId], references: [id])
+
+
   status         InvoiceStatus @default(DRAFT)
 
   currency       String @default("USD")

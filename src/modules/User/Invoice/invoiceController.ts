@@ -1,6 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
 import prisma from "../../../config/database.js";
-import { EntryType, InvoiceStatus } from "../../../generated/prisma/enums.js";
+import {
+  AccountType,
+  EntryType,
+  InvoiceStatus,
+} from "../../../generated/prisma/enums.js";
 import {
   buildPagination,
   getPagination,
@@ -87,7 +91,7 @@ class InvoiceController {
     next: NextFunction,
   ): Promise<void> {
     try {
-      const { customerId, issueDate, dueDate, items } = req.body;
+      const { customerId, issueDate, dueDate, items, accountId } = req.body;
 
       const customer = await prisma.customer.findFirst({
         where: {
@@ -110,6 +114,24 @@ class InvoiceController {
       );
 
       const invoice = await prisma.$transaction(async (tx) => {
+        const depositAccount = await tx.account.findFirst({
+          where: {
+            id: accountId,
+            userId: req.user.id,
+          },
+        });
+
+        if (!depositAccount) {
+          throw new Error("Deposit account not found.");
+        }
+
+        if (depositAccount.type !== AccountType.ASSET) {  // only bank type selected
+          throw new Error(
+            "Invoice payments can only be deposited into Asset accounts.",
+          );
+        }
+
+        // set invoice to draft
         const createdInvoice = await tx.invoice.create({
           data: {
             invoiceNumber: `INV-${Date.now()}`,
@@ -119,6 +141,7 @@ class InvoiceController {
             dueDate: new Date(dueDate),
             subtotalCents,
             status: InvoiceStatus.DRAFT,
+            depositAccountId: accountId,
           },
         });
 
@@ -151,7 +174,7 @@ class InvoiceController {
           throw new Error("Required ledger accounts not found.");
         }
 
-        // create ledger 
+        // create ledger
         const ledgerTransaction = await tx.ledgerTransaction.create({
           data: {
             reference: `INV-${createdInvoice.invoiceNumber}`,

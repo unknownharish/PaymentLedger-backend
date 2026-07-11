@@ -10,6 +10,9 @@ model Account {
 
   type        AccountType
 
+  receiveInvoices Invoice[]
+
+
   currency    String      @default("USD")
 
   entries      LedgerEntry[]

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const createInvoiceSchema = z.object({
   customerId: z.uuid("Invalid customer id."),
+  accountId: z.uuid("Invalid account id."),
 
   issueDate: z.coerce.date(),
 
