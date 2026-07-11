@@ -12,8 +12,8 @@ router.get("/:id", CustomerController.show);
 
 router.post("/",validate(createCustomerSchema),CustomerController.create);
 
-router.patch("/:id",validate(updateCustomerSchema),CustomerController.update);
+router.put("/:id",validate(updateCustomerSchema),CustomerController.update);
 
 router.delete("/:id", CustomerController.delete);
 
-export default routerinv
+export default router

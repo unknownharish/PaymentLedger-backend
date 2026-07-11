@@ -8,11 +8,11 @@ const router = Router();
 
 router.get("/", InvoiceController.getAll);
 
-router.get("/:id", InvoiceController.show);
+// router.get("/:id", InvoiceController.show);
 
 router.post("/",validate(createInvoiceSchema),InvoiceController.create,);
 
-router.patch("/:id",validate(updateInvoiceSchema),InvoiceController.update,);
+router.put("/:id",validate(updateInvoiceSchema),InvoiceController.update,);
 
 router.delete("/:id", InvoiceController.delete);
 

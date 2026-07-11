@@ -81,9 +81,10 @@ class CustomerController {
     try {
       const { name, email } = req.body;
 
+      console.log("req.bidy",req.body)
       const existingCustomer = await prisma.customer.findFirst({
         where: {
-          userId: req.user.id,
+          userId: Number(req.user.id),
           email: email.toLowerCase().trim(),
         },
       });
@@ -99,15 +100,16 @@ class CustomerController {
         data: {
           name,
           email: email.toLowerCase().trim(),
-          userId: req.user.id,
+          userId: Number(req.user.id),
         },
       });
 
       res.status(201).json({
         message: "Customer created successfully.",
-        data: customer,
+        // data: customer,
       });
     } catch (error) {
+      console.log("Error in creating customer:", error);
       next(error);
     }
   }

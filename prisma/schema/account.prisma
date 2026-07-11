@@ -2,7 +2,7 @@ model Account {
   id          String      @id @default(uuid())
 
   userId      BigInt
-  user        User?       @relation(fields: [userId], references: [id])
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   code        String     
 

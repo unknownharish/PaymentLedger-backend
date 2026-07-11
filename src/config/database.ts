@@ -33,6 +33,18 @@ if (Env.APP_ENV === "local") {
 const prismaWithExtensions = client as PrismaClient;
 
 const prisma = prismaWithExtensions
-//   .$extends(transactionExtension);
+ .$extends({
+  query: {
+    $allOperations: async ({ args, query }) => {
+      const result = await query(args);
+
+      return JSON.parse(
+        JSON.stringify(result, (_, v) =>
+          typeof v === "bigint" ? v.toString() : v
+        )
+      );
+    },
+  },
+});
 
 export default prisma;

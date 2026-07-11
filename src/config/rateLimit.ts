@@ -17,9 +17,9 @@ export const apiLimiter = rateLimit({
   standardHeaders: "draft-7",
   store: redisStore("api-limitter"),
   legacyHeaders: false,
-  keyGenerator: (req) => {
-    return req.user?.id.toString() || req.ip;
-  },
+  // keyGenerator: (req) => {
+  //   return req.user?.id.toString() || req?.ip;
+  // },
   handler: function (req, res) {
     res.status(429).json({
       message: "Too many requests, please try again later.",

@@ -4,6 +4,7 @@ import { USERS as userData } from "./data/userData.js";
 
 import pkg from "pg";
 import { DEFAULT_ACCOUNTS } from "../../src/config/defaultAccount.js";
+import { hashPassword } from "../../src/utils/helper.js";
 
 const { Pool } = pkg;
 
@@ -23,12 +24,12 @@ export const run = async () => {
       for (const user of userData) {
         const dbUser = await prisma.user.upsert({
           where: {
-            email: user.email,
+            email: user.email.toLowerCase().trim(),
           },
           update: {
             name: user.name,
-            email: user.email,
-            password: user.password,
+            email: user.email.toLowerCase().trim(),
+            password: await hashPassword(user.password),
             is_blocked: user.is_blocked,
             unique_id: user.unique_id,
             entity_type: user.entity_type,
@@ -36,10 +37,9 @@ export const run = async () => {
             updated_at: user.updated_at,
           },
           create: {
-            id: user.id,
             name: user.name,
-            email: user.email,
-            password: user.password,
+            email: user.email.toLowerCase().trim(),
+            password: await hashPassword(user.password),
             is_blocked: user.is_blocked,
             unique_id: user.unique_id,
             entity_type: user.entity_type,

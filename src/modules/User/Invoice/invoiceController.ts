@@ -1,10 +1,11 @@
 import type { NextFunction, Request, Response } from "express";
 import prisma from "../../../config/database.js";
-import { InvoiceStatus } from "../../../generated/prisma/enums.js";
+import { EntryType, InvoiceStatus } from "../../../generated/prisma/enums.js";
 import {
   buildPagination,
   getPagination,
 } from "../../../utils/pagination.helper.js";
+import { ACCOUNT_CODES } from "../../../config/defaultAccount.js";
 
 class InvoiceController {
   static async getAll(
@@ -58,7 +59,7 @@ class InvoiceController {
       const invoice = await prisma.invoice.findFirst({
         where: {
           id: String(id),
-          userId: req.user.id,
+          // userId: req.user.id,
         },
         include: {
           customer: true,
@@ -102,7 +103,7 @@ class InvoiceController {
         return;
       }
 
-      // total sum 
+      // total sum
       const subtotalCents = items.reduce(
         (sum: number, item: any) => sum + item.quantity * item.unitPriceCents,
         0,
@@ -131,6 +132,51 @@ class InvoiceController {
           })),
         });
 
+        // fetched account
+        const accountsReceivable = await tx.account.findFirst({
+          where: {
+            userId: req.user.id,
+            code: ACCOUNT_CODES.ACCOUNTS_RECEIVABLE, // Accounts Receivable
+          },
+        });
+
+        const revenueAccount = await tx.account.findFirst({
+          where: {
+            userId: req.user.id,
+            code: ACCOUNT_CODES.REVENUE, // Revenue
+          },
+        });
+
+        if (!accountsReceivable || !revenueAccount) {
+          throw new Error("Required ledger accounts not found.");
+        }
+
+        // create ledger 
+        const ledgerTransaction = await tx.ledgerTransaction.create({
+          data: {
+            reference: `INV-${createdInvoice.invoiceNumber}`,
+            description: `Invoice ${createdInvoice.invoiceNumber} created`,
+          },
+        });
+
+        // credit entry
+        await tx.ledgerEntry.create({
+          data: {
+            transactionId: ledgerTransaction.id,
+            accountId: accountsReceivable.id,
+            entryType: EntryType.DEBIT,
+            amountCents: subtotalCents,
+          },
+        });
+
+        await tx.ledgerEntry.create({
+          data: {
+            transactionId: ledgerTransaction.id,
+            accountId: revenueAccount.id,
+            entryType: EntryType.CREDIT,
+            amountCents: subtotalCents,
+          },
+        });
         return createdInvoice;
       });
 

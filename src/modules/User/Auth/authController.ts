@@ -116,8 +116,8 @@ class AuthController {
       const session = await prisma.userSessions.create({
         data: {
           user_id: user.id,
-          device: meta_data?.device,
-          os: meta_data?.os,
+          device: meta_data?.device || 'unknown',
+          os: meta_data?.os||'unknown',
           expires_at: new Date(Date.now() + 23 * 60 * 60 * 1000),
         },
       });

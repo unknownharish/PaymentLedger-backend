@@ -1,6 +1,5 @@
 export const USERS = [
   {
-    id: BigInt(1),
     email: "harish@gmail.com",
     name: "Harish",
     password: "123456",
@@ -11,7 +10,6 @@ export const USERS = [
     updated_at: new Date(),
   },
   {
-    id: BigInt(2),
     email: "rohan@gmail.com",
     name: "Rohan",
     password: "123456",
