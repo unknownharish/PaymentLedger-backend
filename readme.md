@@ -16,6 +16,12 @@ A small backend service built with **Node.js**, **Express**, **TypeScript**, **P
 
 ---
 
+```npm install```
+
+```npm run dev```
+
+
+
 ## Features
 
 ### Authentication
